@@ -1,0 +1,814 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=yes">
+    <title>Contador Blackjack</title>
+    <meta name="description" content="Aplicación de conteo de cartas Hi-Lo para Blackjack con estrategia básica, Illustrious 18 y Kelly Criterion.">
+    <meta name="theme-color" content="#065f46">
+    <meta name="mobile-web-app-capable" content="yes">
+    <meta name="apple-mobile-web-app-capable" content="yes">
+    <meta name="apple-mobile-web-app-status-bar-style" content="dark">
+    <meta name="apple-mobile-web-app-title" content="BJ Counter">
+    <link rel="apple-touch-icon" sizes="192x192" href="data:image/svg+xml,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 192 192'><rect width='192' height='192' rx='40' fill='%23065f46'/><text x='96' y='130' font-size='110' text-anchor='middle' fill='white'>♠</text></svg>">
+    <link rel="manifest" href="manifest.json">
+    <script>if('serviceWorker' in navigator){navigator.serviceWorker.register('sw.js').catch(()=>{})}</script>
+    <link rel="icon" href="data:image/svg+xml,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 100 100'><rect width='100' height='100' rx='10' fill='%23059669'/><text x='50' y='70' font-size='60' text-anchor='middle' fill='white'>♠</text></svg>">
+    <style>
+        * { margin: 0; padding: 0; box-sizing: border-box; }
+        html, body { height: 100%; }
+        body {
+            font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, sans-serif;
+            background-color: #065f46;
+            background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='6' height='6'%3E%3Crect width='6' height='6' fill='%23065f46'/%3E%3Ccircle cx='1' cy='1' r='1' fill='%23053d2e' opacity='0.35'/%3E%3Ccircle cx='4' cy='4' r='1' fill='%23053d2e' opacity='0.35'/%3E%3C/svg%3E");
+            min-height: 100vh;
+            padding: 10px;
+            color: #fff;
+            overflow-x: hidden;
+        }
+        .container { max-width: 500px; margin: 0 auto; }
+        h1 {
+            text-align: center;
+            margin-bottom: 14px;
+            font-size: 1.45em;
+            font-weight: 700;
+            text-shadow: 2px 2px 6px rgba(0,0,0,0.4);
+        }
+        .card {
+            background: rgba(20, 42, 34, 0.92);
+            border-radius: 14px;
+            padding: 14px;
+            margin-bottom: 11px;
+            border: 1.5px solid #10b981;
+            box-shadow: 0 3px 12px rgba(0,0,0,0.35);
+        }
+        .section-title {
+            font-size: 0.72em;
+            text-transform: uppercase;
+            letter-spacing: 1.2px;
+            color: #6ee7b7;
+            margin-bottom: 9px;
+            font-weight: 700;
+        }
+        /* Deck grid */
+        .deck-grid {
+            display: grid;
+            grid-template-columns: repeat(4, 1fr);
+            gap: 5px;
+            margin-bottom: 9px;
+        }
+        .deck-btn {
+            padding: 11px 4px;
+            font-size: 1.15em;
+            font-weight: 700;
+            border: 1.5px solid #34d399;
+            background: #064e3b;
+            color: #a7f3d0;
+            border-radius: 9px;
+            cursor: pointer;
+            transition: background 0.15s, box-shadow 0.15s;
+            box-shadow: 0 2px 6px rgba(0,0,0,0.2);
+        }
+        .deck-btn:active { transform: scale(0.94); }
+        .deck-btn.active {
+            background: linear-gradient(135deg, #10b981, #059669);
+            border-color: #10b981;
+            color: #fff;
+            box-shadow: 0 3px 14px rgba(16,185,129,0.45);
+        }
+        .cards-remaining {
+            text-align: center;
+            padding: 8px;
+            background: rgba(6,78,59,0.7);
+            border-radius: 7px;
+            font-size: 0.85em;
+            color: #d1fae5;
+            border: 1px solid rgba(16,185,129,0.4);
+        }
+        .cards-remaining input { font-weight: 700; color: #6ee7b7; font-size: 1.15em; }
+        /* Stats */
+        .stats-grid {
+            display: grid;
+            grid-template-columns: 1fr 1fr;
+            gap: 9px;
+        }
+        .stat-box {
+            background: rgba(6,78,59,0.7);
+            padding: 10px;
+            border-radius: 10px;
+            text-align: center;
+            border: 1.5px solid #059669;
+        }
+        .stat-label {
+            font-size: 0.68em;
+            color: #a7f3d0;
+            margin-bottom: 5px;
+            text-transform: uppercase;
+            letter-spacing: 0.5px;
+            font-weight: 600;
+        }
+        .stat-value {
+            font-size: 1.9em;
+            font-weight: 700;
+            line-height: 1;
+            padding: 4px;
+            border-radius: 5px;
+        }
+        .stat-value.editable-input {
+            font-size: 1.9em;
+        }
+        .stat-value.positive { color: #6ee7b7; text-shadow: 0 0 12px rgba(110,231,183,0.45); }
+        .stat-value.negative { color: #fca5a5; text-shadow: 0 0 12px rgba(252,165,165,0.45); }
+        .stat-value.neutral { color: #d1fae5; }
+        .editable-input {
+            background: transparent;
+            border: 1.5px solid transparent;
+            color: inherit;
+            font-size: 1.9em;
+            font-weight: 700;
+            text-align: center;
+            width: 100%;
+            border-radius: 5px;
+            transition: border-color 0.15s;
+            padding: 4px;
+            line-height: 1;
+        }
+        .editable-input:focus { outline: none; border-color: #10b981; background: rgba(16,185,129,0.08); }
+        /* Hide spinner arrows on number inputs */
+        input[type=number]::-webkit-outer-spin-button,
+        input[type=number]::-webkit-inner-spin-button { -webkit-appearance: none; margin: 0; }
+        input[type=number] { -moz-appearance: textfield; }
+        /* Betting */
+        .betting-box {
+            background: rgba(6,78,59,0.7);
+            padding: 12px;
+            border-radius: 10px;
+            text-align: center;
+            border: 1.5px solid #059669;
+        }
+        .betting-label {
+            font-size: 0.72em;
+            color: #a7f3d0;
+            margin-bottom: 6px;
+            text-transform: uppercase;
+            letter-spacing: 0.7px;
+            font-weight: 600;
+        }
+        .betting-value { font-size: 2.3em; font-weight: 700; line-height: 1; }
+        .betting-value.low { color: #d1fae5; }
+        .betting-value.medium { color: #fde68a; text-shadow: 0 0 12px rgba(253,230,138,0.45); }
+        .betting-value.high { color: #6ee7b7; text-shadow: 0 0 15px rgba(110,231,183,0.5); }
+        .betting-value.very-high { color: #34d399; text-shadow: 0 0 18px rgba(52,211,153,0.6); animation: pulse 2s infinite; }
+        @keyframes pulse { 0%,100%{transform:scale(1)} 50%{transform:scale(1.04)} }
+        /* Card buttons grid */
+        .card-btns-section { margin-top: 2px; }
+        .card-row-label {
+            font-size: 0.68em;
+            color: #a7f3d0;
+            text-transform: uppercase;
+            letter-spacing: 0.8px;
+            font-weight: 600;
+            margin-bottom: 5px;
+            text-align: center;
+        }
+        .card-btns-grid {
+            display: grid;
+            grid-template-columns: repeat(7, 1fr);
+            gap: 4px;
+            margin-bottom: 3px;
+        }
+        .card-btn {
+            padding: 9px 2px;
+            font-size: 0.88em;
+            font-weight: 700;
+            border: none;
+            border-radius: 7px;
+            cursor: pointer;
+            color: #fff;
+            text-align: center;
+            line-height: 1.2;
+            transition: filter 0.12s, transform 0.1s;
+            box-shadow: 0 2px 5px rgba(0,0,0,0.3);
+        }
+        .card-btn:active { transform: scale(0.91); filter: brightness(0.85); }
+        .card-btn .card-name { display: block; font-size: 1.1em; }
+        .card-btn .card-count { display: block; font-size: 0.72em; opacity: 0.85; margin-top: 1px; }
+        .btn-plus { background: linear-gradient(135deg, #10b981, #059669); }
+        .btn-zero { background: linear-gradient(135deg, #d4a017, #b8860b); }
+        .btn-minus { background: linear-gradient(135deg, #ef4444, #dc2626); }
+        /* Legacy count grid kept for quick tap */
+        .quick-label {
+            font-size: 0.68em;
+            color: #a7f3d0;
+            text-transform: uppercase;
+            letter-spacing: 0.8px;
+            font-weight: 600;
+            margin-bottom: 5px;
+            text-align: center;
+        }
+        .count-grid {
+            display: grid;
+            grid-template-columns: repeat(3, 1fr);
+            gap: 6px;
+        }
+        .count-btn {
+            padding: 14px 10px;
+            font-size: 1.6em;
+            font-weight: 700;
+            border: none;
+            border-radius: 10px;
+            cursor: pointer;
+            transition: filter 0.12s, transform 0.1s;
+            color: #fff;
+            box-shadow: 0 2px 8px rgba(0,0,0,0.3);
+        }
+        .count-btn:active { transform: scale(0.94); filter: brightness(0.85); }
+        .count-btn.minus { background: linear-gradient(135deg, #ef4444, #dc2626); }
+        .count-btn.zero { background: linear-gradient(135deg, #d4a017, #b8860b); }
+        .count-btn.plus { background: linear-gradient(135deg, #10b981, #059669); }
+        /* Strategy */
+        .strategy-box {
+            background: rgba(6,78,59,0.7);
+            padding: 14px;
+            border-radius: 10px;
+            border: 1px solid #10b981;
+        }
+        .strategy-title {
+            font-size: 0.72em;
+            color: #a7f3d0;
+            margin-bottom: 10px;
+            text-transform: uppercase;
+            letter-spacing: 0.7px;
+            font-weight: 600;
+        }
+        .input-row {
+            display: grid;
+            grid-template-columns: 1fr 1fr 1fr;
+            gap: 8px;
+            margin-bottom: 10px;
+        }
+        .input-wrapper { display: flex; flex-direction: column; gap: 4px; }
+        .input-label {
+            font-size: 0.68em;
+            color: #a7f3d0;
+            text-transform: uppercase;
+            letter-spacing: 0.5px;
+            font-weight: 600;
+            text-align: center;
+        }
+        .hand-input {
+            -webkit-appearance: none;
+            -moz-appearance: none;
+            appearance: none;
+            padding: 9px 4px;
+            font-size: 1em;
+            font-weight: 700;
+            background: rgba(20,42,34,0.9);
+            border: 1.5px solid #10b981;
+            border-radius: 7px;
+            color: #fff;
+            text-align: center;
+            cursor: pointer;
+            transition: border-color 0.15s;
+        }
+        .hand-input:focus { outline: none; border-color: #34d399; box-shadow: 0 0 0 2px rgba(16,185,129,0.2); }
+        .get-rec-btn {
+            width: 100%;
+            padding: 11px;
+            font-size: 0.95em;
+            font-weight: 700;
+            background: linear-gradient(135deg, #64748b, #475569);
+            color: #fff;
+            border: none;
+            border-radius: 9px;
+            cursor: pointer;
+            box-shadow: 0 2px 8px rgba(0,0,0,0.3);
+            margin-bottom: 10px;
+            transition: filter 0.12s, transform 0.1s;
+        }
+        .get-rec-btn:active { transform: scale(0.96); filter: brightness(0.85); }
+        .strategy-recommendation {
+            background: rgba(20,42,34,0.9);
+            padding: 11px;
+            border-radius: 7px;
+            border-left: 3.5px solid #10b981;
+            box-shadow: 0 2px 6px rgba(0,0,0,0.2);
+            margin-bottom: 7px;
+        }
+        .recommendation-text {
+            font-size: 1.05em;
+            font-weight: 700;
+            color: #6ee7b7;
+            margin-bottom: 4px;
+        }
+        .recommendation-detail {
+            font-size: 0.82em;
+            color: #d1fae5;
+            line-height: 1.4;
+            font-style: italic;
+        }
+        .recommendation-detail.warning { color: #fde68a; }
+        .strategy-footer {
+            font-size: 0.72em;
+            color: #a7f3d0;
+            font-style: italic;
+            text-align: center;
+            margin-top: 8px;
+            line-height: 1.4;
+        }
+        /* Reset */
+        .reset-btn {
+            width: 100%;
+            padding: 12px;
+            font-size: 0.95em;
+            font-weight: 700;
+            background: linear-gradient(135deg, #059669, #047857);
+            color: #fff;
+            border: 1.5px solid #10b981;
+            border-radius: 10px;
+            cursor: pointer;
+            box-shadow: 0 2px 10px rgba(0,0,0,0.3);
+            transition: filter 0.12s, transform 0.1s;
+        }
+        .reset-btn:active { transform: scale(0.97); filter: brightness(0.85); }
+        .helper-text {
+            font-size: 0.68em;
+            color: #a7f3d0;
+            text-align: center;
+            margin-top: 7px;
+            line-height: 1.35;
+            font-style: italic;
+        }
+        .footer {
+            text-align: center;
+            margin-top: 14px;
+            margin-bottom: 8px;
+            padding: 8px;
+            color: #6ee7b7;
+            font-size: 0.78em;
+            font-style: italic;
+            letter-spacing: 2px;
+        }
+    </style>
+<link rel="manifest" href="manifest.json">
+<script>if("serviceWorker" in navigator){navigator.serviceWorker.register("service-worker.js");}</script>
+</head>
+<body>
+<div class="container">
+    <h1>🃏 Contador Blackjack 🎰</h1>
+
+    <!-- MAZOS -->
+    <div class="card">
+        <div class="section-title">Mazos</div>
+        <div class="deck-grid" id="deckGrid">
+            <button class="deck-btn" onclick="setDecks(1,this)">1</button>
+            <button class="deck-btn" onclick="setDecks(2,this)">2</button>
+            <button class="deck-btn" onclick="setDecks(3,this)">3</button>
+            <button class="deck-btn" onclick="setDecks(4,this)">4</button>
+            <button class="deck-btn" onclick="setDecks(5,this)">5</button>
+            <button class="deck-btn" onclick="setDecks(6,this)">6</button>
+            <button class="deck-btn" onclick="setDecks(7,this)">7</button>
+            <button class="deck-btn active" onclick="setDecks(8,this)">8</button>
+        </div>
+        <div class="cards-remaining">Cartas restantes: <input type="number" class="editable-input" id="cardsRemaining" value="416" onchange="updateFromCards()" style="width:62px;"></div>
+    </div>
+
+    <!-- CONTEO -->
+    <div class="card">
+        <div class="stats-grid">
+            <div class="stat-box">
+                <div class="stat-label">Running Count</div>
+                <input type="number" class="stat-value neutral editable-input" id="runningCount" value="0" onchange="updateFromRunning()">
+            </div>
+            <div class="stat-box">
+                <div class="stat-label">True Count</div>
+                <div class="stat-value neutral" id="trueCount">0</div>
+            </div>
+        </div>
+    </div>
+
+    <!-- APUESTA -->
+    <div class="card">
+        <div class="betting-box">
+            <div class="betting-label">Unidades a Apostar</div>
+            <div class="betting-value low" id="bettingUnits">1</div>
+        </div>
+        <div class="helper-text">Basado en True Count y Kelly Criterion</div>
+    </div>
+
+    <!-- AÑADIR CARTAS -->
+    <div class="card">
+        <div class="section-title">Añadir Cartas</div>
+        <!-- Quick tap -->
+        <div class="quick-label">Tap rápido</div>
+        <div class="count-grid">
+            <button class="count-btn minus" onclick="addCount(-1)">-1</button>
+            <button class="count-btn zero" onclick="addCount(0)">0</button>
+            <button class="count-btn plus" onclick="addCount(1)">+1</button>
+        </div>
+        <!-- Individual card buttons -->
+        <div class="card-row-label" style="margin-top:12px;">Cartas individuales</div>
+        <div class="card-btns-grid" style="grid-template-columns: repeat(5, 1fr);">
+            <button class="card-btn btn-plus" onclick="addCard('2')"><span class="card-name">2</span><span class="card-count">+1</span></button>
+            <button class="card-btn btn-plus" onclick="addCard('3')"><span class="card-name">3</span><span class="card-count">+1</span></button>
+            <button class="card-btn btn-plus" onclick="addCard('4')"><span class="card-name">4</span><span class="card-count">+1</span></button>
+            <button class="card-btn btn-plus" onclick="addCard('5')"><span class="card-name">5</span><span class="card-count">+1</span></button>
+            <button class="card-btn btn-plus" onclick="addCard('6')"><span class="card-name">6</span><span class="card-count">+1</span></button>
+        </div>
+        <div class="card-btns-grid" style="grid-template-columns: repeat(3, 1fr);">
+            <button class="card-btn btn-zero" onclick="addCard('7')"><span class="card-name">7</span><span class="card-count">0</span></button>
+            <button class="card-btn btn-zero" onclick="addCard('8')"><span class="card-name">8</span><span class="card-count">0</span></button>
+            <button class="card-btn btn-zero" onclick="addCard('9')"><span class="card-name">9</span><span class="card-count">0</span></button>
+        </div>
+        <div class="card-btns-grid" style="grid-template-columns: repeat(5, 1fr);">
+            <button class="card-btn btn-minus" onclick="addCard('10')"><span class="card-name">10</span><span class="card-count">-1</span></button>
+            <button class="card-btn btn-minus" onclick="addCard('J')"><span class="card-name">J</span><span class="card-count">-1</span></button>
+            <button class="card-btn btn-minus" onclick="addCard('Q')"><span class="card-name">Q</span><span class="card-count">-1</span></button>
+            <button class="card-btn btn-minus" onclick="addCard('K')"><span class="card-name">K</span><span class="card-count">-1</span></button>
+            <button class="card-btn btn-minus" onclick="addCard('A')"><span class="card-name">A</span><span class="card-count">-1</span></button>
+        </div>
+        <div class="helper-text">Basado en Sistema Hi-Lo</div>
+    </div>
+
+    <!-- ESTRATEGIA -->
+    <div class="card">
+        <div class="strategy-box">
+            <div class="strategy-title">Decisión de Jugada</div>
+            <div class="input-row">
+                <div class="input-wrapper">
+                    <div class="input-label">Carta 1</div>
+                    <select class="hand-input" id="card1">
+                        <option value="">-</option><option value="A">A</option><option value="2">2</option><option value="3">3</option><option value="4">4</option><option value="5">5</option><option value="6">6</option><option value="7">7</option><option value="8">8</option><option value="9">9</option><option value="10">10</option><option value="J">J</option><option value="Q">Q</option><option value="K">K</option>
+                    </select>
+                </div>
+                <div class="input-wrapper">
+                    <div class="input-label">Carta 2</div>
+                    <select class="hand-input" id="card2">
+                        <option value="">-</option><option value="A">A</option><option value="2">2</option><option value="3">3</option><option value="4">4</option><option value="5">5</option><option value="6">6</option><option value="7">7</option><option value="8">8</option><option value="9">9</option><option value="10">10</option><option value="J">J</option><option value="Q">Q</option><option value="K">K</option>
+                    </select>
+                </div>
+                <div class="input-wrapper">
+                    <div class="input-label">Dealer</div>
+                    <select class="hand-input" id="dealerCard">
+                        <option value="">-</option><option value="2">2</option><option value="3">3</option><option value="4">4</option><option value="5">5</option><option value="6">6</option><option value="7">7</option><option value="8">8</option><option value="9">9</option><option value="10">10</option><option value="J">J</option><option value="Q">Q</option><option value="K">K</option><option value="A">A</option>
+                    </select>
+                </div>
+            </div>
+            <button class="get-rec-btn" onclick="getRecommendation()">⚡ Obtener Recomendación ⚡</button>
+            <div id="recommendationContainer"></div>
+            <div class="strategy-footer">Basado en Basic Strategy, Illustrious 18 y Fab 4</div>
+        </div>
+    </div>
+
+    <button class="reset-btn" onclick="resetCount()">🔄 Reiniciar Conteo</button>
+    <div class="footer">byHachePe</div>
+</div>
+
+<script>
+let decksSelected=8, cardsRemaining=416, runningCount=0;
+
+// --- AudioContext creado una sola vez tras gesto del usuario ---
+let audioCtx = null;
+function ensureAudio() {
+    if (!audioCtx) {
+        try { audioCtx = new (window.AudioContext || window.webkitAudioContext)(); } catch(e){}
+    }
+    if (audioCtx && audioCtx.state === 'suspended') audioCtx.resume();
+}
+function playTap() {
+    ensureAudio();
+    if (!audioCtx) return;
+    try {
+        const o = audioCtx.createOscillator();
+        const g = audioCtx.createGain();
+        o.connect(g); g.connect(audioCtx.destination);
+        o.type = 'sine';
+        o.frequency.setValueAtTime(420, audioCtx.currentTime);
+        o.frequency.exponentialRampToValueAtTime(180, audioCtx.currentTime + 0.06);
+        g.gain.setValueAtTime(0.18, audioCtx.currentTime);
+        g.gain.exponentialRampToValueAtTime(0.001, audioCtx.currentTime + 0.08);
+        o.start(audioCtx.currentTime);
+        o.stop(audioCtx.currentTime + 0.09);
+    } catch(e){}
+}
+
+// Init audio on first user gesture anywhere
+document.addEventListener('pointerdown', ensureAudio, {once: true});
+document.addEventListener('touchstart', ensureAudio, {once: true});
+
+// --- Core state ---
+function getDecksFraction() { return cardsRemaining / 52; }
+
+function getTrueCountRaw() {
+    const df = getDecksFraction();
+    return df > 0 ? runningCount / df : 0;
+}
+
+function roundToHalf(n) {
+    return Math.round(n * 2) / 2;
+}
+
+function calcBettingUnits(tc) {
+    // Kelly-based spread mapped to TC thresholds, rounded to .5
+    // tc<=1 -> 1, tc~2 -> 2, tc~3 -> 4, tc~4 -> 8, tc>=5 -> 12
+    if (tc <= 1) return 1;
+    if (tc <= 1.75) return 1.5;
+    if (tc <= 2.25) return 2;
+    if (tc <= 2.75) return 2.5;
+    if (tc <= 3.25) return 3;
+    if (tc <= 3.75) return 3.5;
+    if (tc <= 4.25) return 4;
+    if (tc <= 4.75) return 5;
+    if (tc <= 5.25) return 6;
+    if (tc <= 5.75) return 7;
+    if (tc <= 6.25) return 8;
+    if (tc <= 7) return 9;
+    if (tc <= 8) return 10;
+    if (tc <= 9) return 11;
+    return 12;
+}
+
+function updateDisplay() {
+    document.getElementById('cardsRemaining').value = cardsRemaining;
+    const rc = document.getElementById('runningCount');
+    rc.value = runningCount;
+    rc.className = 'stat-value editable-input ' + (runningCount > 0 ? 'positive' : runningCount < 0 ? 'negative' : 'neutral');
+
+    const tcRaw = getTrueCountRaw();
+    const tcDisplay = roundToHalf(tcRaw);
+    const tcEl = document.getElementById('trueCount');
+    tcEl.textContent = tcDisplay % 1 === 0 ? tcDisplay.toFixed(0) : tcDisplay.toFixed(1);
+    tcEl.className = 'stat-value ' + (tcDisplay > 0 ? 'positive' : tcDisplay < 0 ? 'negative' : 'neutral');
+
+    const bu = calcBettingUnits(tcDisplay);
+    const bue = document.getElementById('bettingUnits');
+    bue.textContent = bu % 1 === 0 ? bu.toFixed(0) : bu.toFixed(1);
+    bue.className = 'betting-value ' + (bu >= 10 ? 'very-high' : bu >= 6 ? 'high' : bu >= 3 ? 'medium' : 'low');
+}
+
+function setDecks(d, btn) {
+    playTap();
+    decksSelected = d;
+    cardsRemaining = d * 52;
+    runningCount = 0;
+    document.querySelectorAll('.deck-btn').forEach(b => b.classList.remove('active'));
+    btn.classList.add('active');
+    updateDisplay();
+}
+
+function updateFromCards() {
+    cardsRemaining = parseInt(document.getElementById('cardsRemaining').value) || 0;
+    updateDisplay();
+}
+
+function updateFromRunning() {
+    runningCount = parseInt(document.getElementById('runningCount').value) || 0;
+    updateDisplay();
+}
+
+function getHiLoValue(c) {
+    if (['2','3','4','5','6'].includes(c)) return 1;
+    if (['7','8','9','X'].includes(c)) return 0;
+    if (['10','J','Q','K','A'].includes(c)) return -1;
+    return 0;
+}
+
+function addCard(c) {
+    playTap();
+    if (cardsRemaining <= 0) return;
+    runningCount += getHiLoValue(c);
+    cardsRemaining--;
+    updateDisplay();
+}
+
+function addCount(v) {
+    playTap();
+    if (cardsRemaining <= 0) return;
+    runningCount += v;
+    cardsRemaining--;
+    updateDisplay();
+}
+
+// --- Card value helpers ---
+function getCardValue(c) {
+    if (c === 'A') return 11;
+    if (c === 'J' || c === 'Q' || c === 'K') return 10;
+    return parseInt(c);
+}
+
+// --- Main recommendation engine ---
+function getRecommendation() {
+    playTap();
+    const c1 = document.getElementById('card1').value;
+    const c2 = document.getElementById('card2').value;
+    const d  = document.getElementById('dealerCard').value;
+    if (!c1 || !c2 || !d) {
+        showRecs([{action:'Selecciona las 3 cartas', detail:'Elige tu Carta 1, Carta 2 y la carta del Dealer para obtener la recomendación.', warning:true}]);
+        return;
+    }
+
+    // Subtract 3 cards
+    if (cardsRemaining >= 3) {
+        runningCount += getHiLoValue(c1) + getHiLoValue(c2) + getHiLoValue(d);
+        cardsRemaining -= 3;
+        updateDisplay();
+    }
+
+    // Use UPDATED tc after subtraction
+    const tc = roundToHalf(getTrueCountRaw());
+    const v1 = getCardValue(c1), v2 = getCardValue(c2), dv = getCardValue(d);
+
+    // BLACKJACK
+    if ((c1==='A' && v2===10)||(c2==='A' && v1===10)) {
+        showRecs([{action:'BLACKJACK! 🎉', detail:'21 natural. Cobras 3:2 (o 6:5 según la mesa).'}]);
+        return;
+    }
+
+    const isPair = (c1===c2) || (v1===10 && v2===10);
+    const isSoft = (c1==='A'||c2==='A') && (v1+v2<=21);
+    const hv = v1+v2;
+    let recs = [];
+
+    // --- INSURANCE (dealer muestra A) ---
+    if (dv === 11) {
+        if (tc >= 3) {
+            recs.push({action:'Toma SEGURO', detail:'Ilustre 18: Con TC ≥+3 el seguro es matemáticamente rentable.', warning:true});
+        } else {
+            recs.push({action:'NO tomes SEGURO', detail:'Con TC menor a +3, el seguro pierde valor a largo plazo.'});
+        }
+    }
+
+    // ==================== PAIRS ====================
+    if (isPair) {
+        if (c1==='A') {
+            recs.push({action:'DIVIDIR', detail:'Siempre divide pares de Ases.'});
+        } else if (v1===10) {
+            if (dv===5 && tc>=5) recs.push({action:'DIVIDIR', detail:'Ilustre 18: Con TC ≥+5, divide 10s cuando el dealer muestre 5.', warning:true});
+            else if (dv===6 && tc>=4) recs.push({action:'DIVIDIR', detail:'Ilustre 18: Con TC ≥+4, divide 10s cuando el dealer muestre 6.', warning:true});
+            else recs.push({action:'PLANTARSE', detail:'20 es mano excelente, no dividas.'});
+        } else if (v1===9) {
+            if (dv===7||dv===10||dv===11) recs.push({action:'PLANTARSE', detail:'Plántate con 18 cuando el dealer muestre 7, 10 o As.'});
+            else recs.push({action:'DIVIDIR', detail:'Divide 9s cuando el dealer muestre 2, 3, 4, 5, 6, 8 o 9.'});
+        } else if (v1===8) {
+            recs.push({action:'DIVIDIR', detail:'Siempre divide 8s, escapas de tener 16.'});
+            if (dv===10||dv===11) recs.push({action:'Opción B: SURRENDER', detail:'Si hay surrender disponible contra 10 o As, también es válido rendirte.', warning:true});
+        } else if (v1===7) {
+            if (dv>=2&&dv<=7) recs.push({action:'DIVIDIR', detail:'Divide 7s cuando el dealer muestre 2, 3, 4, 5, 6 o 7.'});
+            else recs.push({action:'PEDIR', detail:'Pide cuando el dealer muestre 8, 9, 10 o As.'});
+        } else if (v1===6) {
+            if (dv>=2&&dv<=6) recs.push({action:'DIVIDIR', detail:'Divide 6s cuando el dealer muestre 2, 3, 4, 5 o 6.'});
+            else recs.push({action:'PEDIR', detail:'Pide cuando el dealer muestre 7, 8, 9, 10 o As.'});
+        } else if (v1===5) {
+            if (dv<=9) recs.push({action:'DOBLAR', detail:'Nunca dividas 5s. Tienes 10 total — dobla cuando el dealer muestre 2 al 9.'});
+            else recs.push({action:'PEDIR', detail:'Nunca dividas 5s. Pide cuando el dealer muestre 10 o As.'});
+        } else if (v1===4) {
+            if (dv===5||dv===6) recs.push({action:'DIVIDIR', detail:'Divide 4s solo cuando el dealer muestre 5 o 6.'});
+            else recs.push({action:'PEDIR', detail:'Pide con par de 4s en los demás casos.'});
+        } else if (v1===2||v1===3) {
+            if (dv>=2&&dv<=7) recs.push({action:'DIVIDIR', detail:'Divide 2s/3s cuando el dealer muestre 2, 3, 4, 5, 6 o 7.'});
+            else recs.push({action:'PEDIR', detail:'Pide cuando el dealer muestre 8, 9, 10 o As.'});
+        }
+    }
+    // ==================== SOFT ====================
+    else if (isSoft) {
+        if (hv===20) {
+            recs.push({action:'PLANTARSE', detail:'Soft 20 (As+9) es mano excelente.'});
+        } else if (hv===19) {
+            if (dv===6&&tc>=1) recs.push({action:'DOBLAR', detail:'Con TC positivo, dobla soft 19 cuando el dealer muestre 6.'});
+            else recs.push({action:'PLANTARSE', detail:'Soft 19 (As+8), plántate.'});
+        } else if (hv===18) {
+            if (dv>=3&&dv<=6) recs.push({action:'DOBLAR', detail:'Dobla soft 18 cuando el dealer muestre 3, 4, 5 o 6.'});
+            else if (dv===2||dv===7||dv===8) recs.push({action:'PLANTARSE', detail:'Plántate soft 18 cuando el dealer muestre 2, 7 u 8.'});
+            else recs.push({action:'PEDIR', detail:'Pide soft 18 cuando el dealer muestre 9, 10 o As — puedes mejorar sin pasarte.'});
+        } else if (hv===17) {
+            if (dv>=3&&dv<=6) recs.push({action:'DOBLAR', detail:'Dobla soft 17 cuando el dealer muestre 3, 4, 5 o 6.'});
+            else recs.push({action:'PEDIR', detail:'Pide soft 17 cuando el dealer muestre 2, 7, 8, 9, 10 o As.'});
+        } else if (hv===16) {
+            if (dv>=4&&dv<=6) recs.push({action:'DOBLAR', detail:'Dobla soft 16 cuando el dealer muestre 4, 5 o 6.'});
+            else recs.push({action:'PEDIR', detail:'Pide soft 16 en los demás casos.'});
+        } else if (hv===15) {
+            if (dv>=4&&dv<=6) recs.push({action:'DOBLAR', detail:'Dobla soft 15 cuando el dealer muestre 4, 5 o 6.'});
+            else recs.push({action:'PEDIR', detail:'Pide soft 15 en los demás casos.'});
+        } else if (hv===14) {
+            if (dv===5||dv===6) recs.push({action:'DOBLAR', detail:'Dobla soft 14 cuando el dealer muestre 5 o 6.'});
+            else recs.push({action:'PEDIR', detail:'Pide soft 14 en los demás casos.'});
+        } else if (hv===13) {
+            if (dv===5||dv===6) recs.push({action:'DOBLAR', detail:'Dobla soft 13 cuando el dealer muestre 5 o 6.'});
+            else recs.push({action:'PEDIR', detail:'Pide soft 13 en los demás casos.'});
+        } else {
+            recs.push({action:'PEDIR', detail:'Pide para mejorar mano soft.'});
+        }
+    }
+    // ==================== HARD ====================
+    else {
+        if (hv===21) { recs.push({action:'PLANTARSE', detail:'¡Tienes 21!'}); }
+        else {
+            const i18 = checkI18(hv, dv, tc);
+            if (i18) {
+                recs.push(i18);
+                if (i18.alt) recs.push({action: i18.alt, detail: i18.altDetail||'', warning: i18.altWarning});
+            }
+            // Only add basic strategy if no I18 gave us a play (insurance-only doesn't count)
+            const hasPlay = recs.some(r => !r.action.includes('SEGURO'));
+            if (!hasPlay) {
+                if (hv>=17) {
+                    recs.push({action:'PLANTARSE', detail:'Mano de 17 o más — siempre plántate.'});
+                } else if (hv===16) {
+                    if (dv>=9) {
+                        recs.push({action:'SURRENDER', detail:'Rinde cuando el dealer muestre 9, 10 o As (si está disponible).', warning:true});
+                        recs.push({action:'Opción B: PEDIR', detail:'Si no hay surrender disponible, pide carta.'});
+                    } else if (dv>=7) {
+                        recs.push({action:'PEDIR', detail:'Pide cuando el dealer muestre 7 u 8.'});
+                    } else {
+                        recs.push({action:'PLANTARSE', detail:'Plántate cuando el dealer muestre 2, 3, 4, 5 o 6 — espera que se pase.'});
+                    }
+                } else if (hv===15) {
+                    if (dv===10||dv===11) {
+                        recs.push({action:'SURRENDER', detail:'Rinde cuando el dealer muestre 10 o As (si está disponible).', warning:true});
+                        recs.push({action:'Opción B: PEDIR', detail:'Si no hay surrender, pide.'});
+                    } else if (dv>=7) {
+                        recs.push({action:'PEDIR', detail:'Pide cuando el dealer muestre 7, 8 o 9.'});
+                    } else {
+                        recs.push({action:'PLANTARSE', detail:'Plántate cuando el dealer muestre 2, 3, 4, 5 o 6.'});
+                    }
+                } else if (hv===14) {
+                    if (dv>=7) recs.push({action:'PEDIR', detail:'Pide cuando el dealer muestre 7, 8, 9, 10 o As.'});
+                    else recs.push({action:'PLANTARSE', detail:'Plántate cuando el dealer muestre 2, 3, 4, 5 o 6.'});
+                } else if (hv===13) {
+                    if (dv>=7) recs.push({action:'PEDIR', detail:'Pide cuando el dealer muestre 7, 8, 9, 10 o As.'});
+                    else recs.push({action:'PLANTARSE', detail:'Plántate cuando el dealer muestre 2, 3, 4, 5 o 6.'});
+                } else if (hv===12) {
+                    if (dv>=4&&dv<=6) recs.push({action:'PLANTARSE', detail:'Plántate cuando el dealer muestre 4, 5 o 6 — alta probabilidad de que se pase.'});
+                    else recs.push({action:'PEDIR', detail:'Pide cuando el dealer muestre 2, 3, 7, 8, 9, 10 o As.'});
+                } else if (hv===11) {
+                    if (dv===11) recs.push({action:'PEDIR', detail:'Pide 11 cuando el dealer muestre As (regla S17 multi-mazo).'});
+                    else recs.push({action:'DOBLAR', detail:'11 es la mejor mano para doblar — hazlo cuando el dealer muestre 2 al 10.'});
+                } else if (hv===10) {
+                    if (dv>=10) recs.push({action:'PEDIR', detail:'Pide cuando el dealer muestre 10 o As.'});
+                    else recs.push({action:'DOBLAR', detail:'Dobla 10 cuando el dealer muestre 2, 3, 4, 5, 6, 7, 8 o 9.'});
+                } else if (hv===9) {
+                    if (dv>=3&&dv<=6) recs.push({action:'DOBLAR', detail:'Dobla 9 cuando el dealer muestre 3, 4, 5 o 6.'});
+                    else recs.push({action:'PEDIR', detail:'Pide 9 cuando el dealer muestre 2, 7, 8, 9, 10 o As.'});
+                } else {
+                    recs.push({action:'PEDIR', detail:'Mano muy baja — siempre pide para mejorar.'});
+                }
+            }
+        }
+    }
+    showRecs(recs);
+}
+
+function checkI18(p, d, tc) {
+    // Fab 4 surrenders first (higher priority than some I18)
+    if (p===15&&d===9&&tc>=2)  return {action:'SURRENDER', detail:'Fab 4: Con TC ≥+2, rinde 15 cuando el dealer muestre 9.', alt:'Opción B: PEDIR', altDetail:'Si no hay surrender.', warning:true, altWarning:true};
+    if (p===15&&d===11&&tc>=-1) return {action:'SURRENDER', detail:'Fab 4: Con TC ≥-1, rinde 15 cuando el dealer muestre As.', alt:'Opción B: PEDIR', altDetail:'Si no hay surrender.', warning:true, altWarning:true};
+    if (p===14&&d===10&&tc>=3) return {action:'SURRENDER', detail:'Fab 4: Con TC ≥+3, rinde 14 cuando el dealer muestre 10.', alt:'Opción B: PEDIR', altDetail:'Si no hay surrender.', warning:true, altWarning:true};
+
+    // Illustrious 18
+    if (p===16&&d===10) {
+        if (tc>=0) return {action:'PLANTARSE', detail:'Ilustre 18 #2: Con TC ≥0, plántate en 16 cuando el dealer muestre 10.'};
+        return {action:'PEDIR', detail:'Con TC negativo, pide 16 cuando el dealer muestre 10.', alt:'Opción B: SURRENDER', altDetail:'Si está disponible.', warning:true, altWarning:true};
+    }
+    if (p===15&&d===10&&tc>=4) return {action:'PLANTARSE', detail:'Ilustre 18 #3: Con TC ≥+4, plántate en 15 cuando el dealer muestre 10.'};
+    if (p===10&&d===10&&tc>=4) return {action:'DOBLAR', detail:'Ilustre 18 #6: Con TC ≥+4, dobla 10 cuando el dealer muestre 10.'};
+    if (p===12&&d===3&&tc>=2)  return {action:'PLANTARSE', detail:'Ilustre 18 #7: Con TC ≥+2, plántate en 12 cuando el dealer muestre 3.'};
+    if (p===12&&d===2&&tc>=3)  return {action:'PLANTARSE', detail:'Ilustre 18 #8: Con TC ≥+3, plántate en 12 cuando el dealer muestre 2.'};
+    if (p===11&&d===11&&tc>=1) return {action:'DOBLAR', detail:'Ilustre 18 #9: Con TC ≥+1, dobla 11 cuando el dealer muestre As.'};
+    if (p===9&&d===2&&tc>=1)   return {action:'DOBLAR', detail:'Ilustre 18 #10: Con TC ≥+1, dobla 9 cuando el dealer muestre 2.'};
+    if (p===10&&d===11&&tc>=4) return {action:'DOBLAR', detail:'Ilustre 18 #11: Con TC ≥+4, dobla 10 cuando el dealer muestre As.'};
+    if (p===9&&d===7&&tc>=3)   return {action:'DOBLAR', detail:'Ilustre 18 #12: Con TC ≥+3, dobla 9 cuando el dealer muestre 7.'};
+    if (p===16&&d===9&&tc>=5)  return {action:'PLANTARSE', detail:'Ilustre 18 #13: Con TC ≥+5, plántate en 16 cuando el dealer muestre 9.'};
+    if (p===13&&d===2&&tc>=-1) return {action:'PLANTARSE', detail:'Ilustre 18 #14: Con TC ≥-1, plántate en 13 cuando el dealer muestre 2.'};
+    if (p===12&&d===4&&tc>=0)  return {action:'PLANTARSE', detail:'Ilustre 18 #15: Con TC ≥0, plántate en 12 cuando el dealer muestre 4.'};
+    if (p===12&&d===5&&tc>=-2) return {action:'PLANTARSE', detail:'Ilustre 18 #16: Con TC ≥-2, plántate en 12 cuando el dealer muestre 5.'};
+    if (p===12&&d===6&&tc>=-1) return {action:'PLANTARSE', detail:'Ilustre 18 #17: Con TC ≥-1, plántate en 12 cuando el dealer muestre 6.'};
+    if (p===13&&d===3&&tc>=-2) return {action:'PLANTARSE', detail:'Ilustre 18 #18: Con TC ≥-2, plántate en 13 cuando el dealer muestre 3.'};
+    return null;
+}
+
+function showRecs(recs) {
+    const c = document.getElementById('recommendationContainer');
+    c.innerHTML = '';
+    recs.forEach(r => {
+        const d = document.createElement('div');
+        d.className = 'strategy-recommendation';
+        d.innerHTML = '<div class="recommendation-text">'+r.action+'</div><div class="recommendation-detail'+(r.warning?' warning':'')+'">'+r.detail+'</div>';
+        c.appendChild(d);
+    });
+}
+
+function resetCount() {
+    playTap();
+    runningCount = 0;
+    cardsRemaining = decksSelected * 52;
+    document.getElementById('recommendationContainer').innerHTML = '';
+    document.getElementById('card1').value = '';
+    document.getElementById('card2').value = '';
+    document.getElementById('dealerCard').value = '';
+    updateDisplay();
+}
+
+updateDisplay();
+</script>
+</body>
+</html>
